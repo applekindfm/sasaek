@@ -188,7 +188,7 @@ function setCfg(cfg){
   var ds=(cfg.dates||[]).map(dLabel).join(', ');
   var msg = cfg.closed
     ? '이번 달 변경 기한이 모두 지났습니다. 조회만 가능합니다.'
-    : '이번 달 출고일: <b>'+ds+'</b><br>변경 마감: <b>각 출고일 '+cfg.cutDays+'일 전 오후 1시</b>까지'
+    : '이번 달 출고일: <b>'+ds+'</b><br>변경 마감: <b>각 출고일 '+cfg.cutDays+'일 전 오후 3시</b>까지'
       + '<div class="note" style="margin-top:8px">6회배송은 한 달에 두 번 출고됩니다. 회차마다 따로 변경하실 수 있어요. 출고일을 바꾸시면 '+cfg.altDays+'일 뒤에 출고됩니다.</div>';
   $('loginInfo').innerHTML=msg; $('listInfo').innerHTML=msg;
 }
