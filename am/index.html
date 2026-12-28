@@ -315,7 +315,8 @@ function scopeBox(it,b,i){
   if(nx) o.push(['이번 달 모두',mLabel(it)+' 1차·2차 모두 변경']);
   o.push(['남은 회차 모두',chaLabel(it)+'부터 3월까지 전부 변경'+(isSix(it)?' (매월 1차·2차 모두)':'')]);
   return '<label class="f">주소 적용 범위</label><div class="radios" style="flex-direction:column">'+o.map(function(v){ return '<label><input type="radio" name="sc'+i+'" value="'+v[0]+'" '+(b.scope===v[0]?'checked':'')+' data-k="scope" data-i="'+i+'">'+v[1]+'</label>'; }).join('')+'</div>'
-    + (nx&&b.scope==='이번 달 모두' ? '<div class="note">주소만 함께 바뀝니다. 출고일 변경은 '+chaLabel(it)+'에만 적용됩니다.</div>' : '');
+    + (nx&&b.scope==='이번 달 모두' ? '<div class="note">주소만 함께 바뀝니다. 출고일 변경은 '+chaLabel(it)+'에만 적용됩니다.</div>' : '')
+    + (nx ? '<div class="note">'+chaLabel(nx)+'만 바꾸시려면 목록에서 '+chaLabel(nx)+'를 선택해 주세요.</div>' : '');
 }
 function hasRest(it){ var p=String(it.round||'').split('/'); return p.length===2 && +p[0]<+p[1]; }
 function usedQty(){ return S.blocks.reduce(function(a,b){return a+b.qty;},0); }
@@ -376,12 +377,14 @@ function askScopeAll(i){
     + '<h3 style="margin:0 0 12px;font-size:18px">3월까지 모두 새 주소로 바꾸시나요?</h3>'
     + '<div style="background:var(--warn-bg);border-radius:10px;padding:12px;font-size:15px;line-height:1.6"><b>이사하셨거나 받는 분이 완전히 바뀐 경우에만</b> 선택해 주세요.</div>'
     + '<div style="font-size:15px;line-height:1.6;margin-top:12px">아래 <b style="color:var(--red)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.<ul style="margin:6px 0 0;padding-left:20px">'+restList(it)+'</ul>'
-    + (isSix(it) ? '<div style="margin-top:8px">매월 '+(cur%2?1:2)+'차만 바뀌는 것이 아니라 <b>1차와 2차가 모두</b> 바뀝니다.</div>' : '')+'</div>'
+    + (nx ? '<div style="margin-top:8px"><b>'+chaLabel(nx)+'만</b> 바꾸시려면 목록에서 <b>'+chaLabel(nx)+'</b>를 선택해 주세요.</div>' : '')+'</div>'
     + '<button type="button" class="btn p" data-a="one">'+chaLabel(it)+'만 변경</button>'
     + (nx ? '<button type="button" class="btn s" data-a="mon">'+mLabel(it)+' 1차·2차 모두 변경</button>' : '')
-    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 전부 변경 (3월까지)</button></div>';
+    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 전부 변경 (3월까지)</button>'
+    + (nx ? '<button type="button" class="btn t" data-a="list">목록으로 돌아가기</button>' : '')+'</div>';
   function pick(v){ S.blocks[i].scope=v; w.remove(); renderBlocks(); }
   w.querySelector('[data-a="one"]').onclick=function(){ pick('이번 회차만'); };
+  if(nx) w.querySelector('[data-a="list"]').onclick=function(){ w.remove(); renderList(); show('vList'); };
   if(nx) w.querySelector('[data-a="mon"]').onclick=function(){ pick('이번 달 모두'); };
   w.querySelector('[data-a="all"]').onclick=function(){ pick('남은 회차 모두'); };
   S.blocks[i].scope='이번 회차만';
