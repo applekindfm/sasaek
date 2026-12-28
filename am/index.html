@@ -282,6 +282,8 @@ $('btnMore').onclick=function(){
 };
 
 /* ---------- 목록 ---------- */
+/* 받는 분 이름 가운데 가리기 (김갑선 → 김*선) */
+function maskName(s){ s=String(s||'').trim(); var n=s.length; return n<2?s:n===2?s.charAt(0)+'*':s.charAt(0)+s.slice(1,-1).replace(/\S/g,'*')+s.charAt(n-1); }
 function changeSummary(it){
   var list=it.changes||[], used=0, li=[];
   list.forEach(function(c){
@@ -307,7 +309,7 @@ function renderList(){
       + (it.round?' <span class="badge no">'+esc(it.round)+'회차</span>':'')
       + (S.draft&&S.draft[it.id]?' <span class="badge no" style="color:var(--alert)">작성 중 · 아직 신청 전</span>':'')
       + '<h3>'+esc(it.product)+' × '+it.qty+'박스</h3>'
-      + '<dl class="kv"><dt>받는 분</dt><dd>'+role+esc(it.recipient)+' ('+esc(it.phone)+')</dd>'
+      + '<dl class="kv"><dt>받는 분</dt><dd>'+role+esc(maskName(it.recipient))+' ('+esc(it.phone)+')</dd>'
       + '<dt>주소</dt><dd>'+esc(it.addr)+'</dd>'
       + '<dt>출고일</dt><dd><b>'+dLabel(it.base)+'</b></dd>'
       + '<dt>변경 마감</dt><dd>'+dlLabel(it.deadlineText)+'</dd></dl>'
@@ -325,7 +327,7 @@ function openEdit(id){
   var it=S.items.filter(function(x){return x.id===id;})[0]; S.cur=it;
   S.blocks = (it.changes&&it.changes.length) ? it.changes.map(function(c){ var nb=Object.assign(newBlock(c.qty),c); if(!nb.newDate) nb.newDate=it.altDates[0]||''; nb.scope=!nb.addrChange?ONE:nb.scope===ALL&&isRoot(it)?ALL:pairOf(it)?MON:ONE; return nb; }) : [newBlock(it.qty)];
   S.init=JSON.stringify(S.blocks); var dr=S.draft&&S.draft[id]; if(dr) S.blocks=dr;
-  $('editHead').innerHTML='<h3>'+esc(it.product)+' × '+it.qty+'박스</h3><dl class="kv"><dt>받는 분</dt><dd>'+esc(it.recipient)+' ('+esc(it.phone)+')</dd><dt>주소</dt><dd>'+esc(it.addr)+'</dd><dt>출고일</dt><dd>'+dLabel(it.base)+(it.round?' ('+esc(it.round)+'회차)':'')+'</dd><dt>변경 마감</dt><dd>'+dlLabel(it.deadlineText)+'</dd></dl>'
+  $('editHead').innerHTML='<h3>'+esc(it.product)+' × '+it.qty+'박스</h3><dl class="kv"><dt>받는 분</dt><dd>'+esc(maskName(it.recipient))+' ('+esc(it.phone)+')</dd><dt>주소</dt><dd>'+esc(it.addr)+'</dd><dt>출고일</dt><dd>'+dLabel(it.base)+(it.round?' ('+esc(it.round)+'회차)':'')+'</dd><dt>변경 마감</dt><dd>'+dlLabel(it.deadlineText)+'</dd></dl>'
     + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'')
     + (dr?'<div class="note" style="margin-top:8px;color:var(--alert)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
   $('btnRevert').classList.toggle('hide',!(it.changes&&it.changes.length));
