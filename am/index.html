@@ -566,7 +566,7 @@ function askCancel(){
   w.id='scopeAsk'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
   w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
   w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box">'
-    + '<h3 style="margin:0 0 6px;font-size:18px">어디까지 취소할까요?</h3><div class="note">취소하시면 원래 주소로 배송됩니다.</div>'
+    + '<h3 style="margin:0 0 6px;font-size:18px">어디까지 취소할까요?</h3><div style="background:#fff4e5;border-radius:10px;padding:12px;font-size:15px;line-height:1.6">'+(all?'<b>'+chaLabel(p)+'에서 3월까지 전부 변경</b>을 신청하셨습니다.':'<b>'+mLabel(it)+' 1차와 2차</b>가 같은 주소로 변경되어 있습니다.')+'</div><div class="note" style="margin-top:8px">취소한 회차는 원래 주소로 배송됩니다.</div>'
     + '<button type="button" class="btn p" data-a="all">'+(all?'3월까지 전부 취소':mLabel(it)+' 1차·2차 모두 취소')+'</button>'
     + '<button type="button" class="btn s" data-a="one">'+chaLabel(it)+'만 취소</button>'
     + '<button type="button" class="btn t" data-a="no">돌아가기</button></div>';
