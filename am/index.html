@@ -295,12 +295,15 @@ function rangeText(it,c){
   if(p||pairOf(it)) return mLabel(it)+' 1차·2차 모두 변경';
   return chaLabel(it)+'만 변경';
 }
+function maskPhone(s){ var d=String(s||'').replace(/\D/g,''); return d.length<8?'****':d.slice(0,d.indexOf('02')===0?2:3)+'-****-'+d.slice(-4); }
+/* 도로명까지만 보이고 건물번호·상세주소는 *** */
+function maskAddr(s){ var t=String(s||'').trim().split(/\s+/), i=1; while(i<t.length&&!/^[\d(]/.test(t[i])) i++; if(i===t.length&&i>1) i--; return t.slice(0,i).join(' ')+' ***'; }
 function changeSummary(it){
   var list=it.changes||[], used=0, out='', row=function(k,v){ return '<dt>'+k+'</dt><dd>'+v+'</dd>'; };
   list.forEach(function(c){
     used+=c.qty; var r='';
     if(c.dateChange) r+=row('출고일','<b>'+dLabel(it.base)+' → '+dLabel(c.newDate)+'</b><br>'+chaLabel(it)+'만 변경');
-    if(c.addrChange) r+=row('받는 분',esc(c.name))+row('연락처',esc(c.phone))+row('주소',(c.zip?'('+esc(c.zip)+') ':'')+esc(c.addr1)+' '+esc(c.addr2))+row('적용 범위','<b>'+rangeText(it,c)+'</b>');
+    if(c.addrChange) r+=row('받는 분',esc(maskName(c.name))+' ('+esc(maskPhone(c.phone))+')')+row('주소',esc(maskAddr(c.addr1)))+row('적용 범위','<b>'+rangeText(it,c)+'</b>');
     out+=(it.qty>1?'<div style="margin-top:8px"><b>'+c.qty+'박스</b></div>':'')+'<dl class="kv" style="margin:6px 0 0">'+r+'</dl>';
   });
   if(it.qty>1 && it.qty-used>0) out+='<div style="margin-top:8px"><b>'+(it.qty-used)+'박스</b> 변경 없음 ('+dLabel(it.base)+' 출고)</div>';
@@ -434,7 +437,7 @@ function askScopeAll(i){
   w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box;max-height:90vh;overflow:auto">'
     + '<h3 style="margin:0 0 12px;font-size:18px">3월까지 모두 새 주소로 바꾸시나요?</h3>'
     + '<div style="background:#fff4e5;border-radius:10px;padding:12px;font-size:15px;line-height:1.6"><b>이사하셨거나 받는 분이 완전히 바뀐 경우에만</b> 선택해 주세요.</div>'
-    + '<div style="font-size:15px;line-height:1.6;margin-top:12px">아래 <b style="color:var(--alert)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.<ul style="margin:6px 0 0;padding-left:20px">'+restList(it)+'</ul>'
+    + '<div style="font-size:15px;line-height:1.6;margin-top:12px">아래 <b style="color:var(--alert)">'+n+''+(S.blocks[i].qty<it.qty?'번 모두</b> '+it.qty+'박스 중 '+S.blocks[i].qty+'박스만':'번이 모두</b>')+' 새로 입력하신 분과 주소로 배송됩니다.<ul style="margin:6px 0 0;padding-left:20px">'+restList(it)+'</ul>'
     + (nx ? '<div style="margin-top:8px"><b>'+chaLabel(nx)+'만</b> 바꾸시려면 목록에서 <b>'+chaLabel(nx)+'</b>를 선택해 주세요.</div>' : '')+'</div>'
     + '<button type="button" class="btn p" data-a="one">'+chaLabel(it)+'만 변경</button>'
     + (nx ? '<button type="button" class="btn s" data-a="mon">'+mLabel(it)+' 1차·2차 모두 변경</button>' : '')
@@ -490,7 +493,6 @@ $('btnSave').onclick=function(){
     else if(bs.some(function(b){ return b.addrChange&&b.scope==='남은 회차 모두'; })) err='주소 적용 범위를 한 가지로 맞춰 주세요.';
     else if(had.length&&nx.qty>1) err=chaLabel(nx)+'에 이미 신청하신 변경이 있습니다. 목록에서 '+chaLabel(nx)+'를 따로 수정해 주세요.';
   }
-  if(!err&&S.cur.qty>1&&bs.some(function(b){ return b.addrChange&&b.scope===ALL; })&&(bs.length>1||bs[0].qty<S.cur.qty)) err='3월까지 전부 변경은 '+S.cur.qty+'박스를 모두 바꾸실 때만 신청하실 수 있습니다. 일부 박스만 바꾸시려면 '+chaLabel(S.cur)+'만 변경을 선택하시거나 1588-6491로 문의해 주세요.';
   if(err){ $('editErr').textContent=err; return; }
   runAll($('btnSave'),'저장',function(it){ return saveItem(it,bs); },'변경이 완료되었습니다');
 };
@@ -576,6 +578,24 @@ function askCancel(){
   w.querySelector('[data-a="no"]').onclick=function(){ w.remove(); };
   document.body.appendChild(w);
 }
+/* 여러 박스 중 일부만 '3월까지 전부 변경': 뒤 차수도 같은 박스 수만 바뀌도록 다시 저장 */
+function partLater(it,all,own,was){
+  var p=String(it.round).split('/'), jobs=[];
+  for(var k=1;k<=p[1]-p[0];k++) jobs.push(idAfter(it,k));
+  return Promise.all(jobs.filter(function(id){ return !own.some(function(v){ return v.id===id; }); }).map(function(id){
+    var v=was.filter(function(x){ return x.id===id; })[0], ds=[], as=[], pl=[];
+    if(v&&v.closed) return null;
+    (v?v.changes.slice().sort(function(a,b){ return (b.addrChange?1:0)-(a.addrChange?1:0); }):[]).forEach(function(c){ for(var i=0;i<c.qty;i++) ds.push(c.dateChange?c.newDate:''); });
+    all.forEach(function(b){ for(var i=0;i<b.qty;i++) as.push(b); });
+    for(var i=0;i<it.qty;i++){
+      var b=as[i], d=ds[i]||''; if(!b&&!d) continue;
+      var o=b?plain(b,{qty:1,dateChange:!!d,newDate:d}):{qty:1,dateChange:true,newDate:d,addrChange:false,scope:ONE,name:'',phone:'',zip:'',addr1:'',addr2:''};
+      var q=pl[pl.length-1]; if(q&&JSON.stringify(Object.assign({},q,{qty:1}))===JSON.stringify(o)) q.qty++; else pl.push(o);
+    }
+    var go=function(){ return send('apiSave',id,pl).then(function(x){ if(!x.ok) throw fail(x.msg); if(v&&x.item) replaceItem(x.item); }); };
+    return go().catch(go);
+  }));
+}
 function cancelOne(it){ return send('apiCancel',it.id).then(function(r){ if(!r.ok) throw fail(r.msg); replaceItem(r.item); return [r.item]; }); }
 function cancelGroup(it){
   var p=askHead(it); if(!p) return cancelItem(it);
@@ -592,7 +612,7 @@ function saveItem(it,bs){
   var mon=bs.filter(function(b){ return b.addrChange&&b.scope===MON; }), all=bs.filter(function(b){ return b.addrChange&&b.scope===ALL; });
   var nx=mon.length?nextInMonth(it):null, had=nx&&nx.changes[0], d=!!(had&&had.dateChange);
   var pay=bs.map(function(b){ return {qty:b.qty,dateChange:b.dateChange,newDate:b.dateChange?(it.altDates.indexOf(b.newDate)>=0?b.newDate:it.altDates[0]):'',addrChange:b.addrChange,scope:b.scope===MON?ONE:b.scope,name:b.name,phone:b.phone,zip:b.zip,addr1:b.addr1,addr2:b.addr2}; });
-  var own=all.length?ownLater(it):[];
+  var own=all.length?ownLater(it):[], part=all.length&&it.qty>1&&!(all.length===1&&all[0].qty===it.qty), was=S.items.slice();
   return (all.length?Promise.resolve():undoLater(it,nx&&nx.id)).then(function(){ return send('apiSave',it.id,pay); }).then(function(r){
     if(!r.ok) throw fail(r.msg);
     replaceItem(r.item);
@@ -600,10 +620,12 @@ function saveItem(it,bs){
       var p=String(it.round).split('/');
       for(var k=1;k<=p[1]-p[0];k++) S.items.forEach(function(v){ if(v.id===idAfter(it,k)&&own.indexOf(v)<0){ var c=(v.changes||[])[0]; replaceItem(Object.assign({},v,{changes:all.map(function(b){ return addr(b,{dateChange:!!(c&&c.dateChange),newDate:c&&c.dateChange?c.newDate:'',scope:ALL,memo:'auto'}); })})); } });
     }
-    if(own.length) return Promise.all(own.map(function(v){
+    var fix=part?partLater(it,all,own,was):Promise.resolve();
+    if(part&&!own.length) return fix.then(function(){ return [r.item]; });
+    if(own.length) return fix.then(function(){ return Promise.all(own.map(function(v){
       var cs=v.changes||[], root=cs.some(function(c){ return c.addrChange&&c.scope===ALL&&!c.memo; });
       return (cs.length?send('apiSave',v.id,cs.map(function(c){ return plain(c,{scope:root&&c.addrChange?ALL:ONE}); })):send('apiCancel',v.id)).then(function(x){ if(!x.ok) throw fail(x.msg); replaceItem(x.item); });
-    })).then(function(){ return [r.item]; });
+    })); }).then(function(){ return [r.item]; });
     if(!nx) return [r.item];
     var half=function(){ throw fail(chaLabel(it)+'만 저장되고 '+chaLabel(nx)+'는 저장되지 않았습니다. 한 번 더 눌러 주세요.'); };
     return send('apiSave',nx.id,mon.map(function(b){ return addr(b,{dateChange:d,newDate:d?had.newDate:''}); })).then(function(r2){ if(!r2.ok) half(); replaceItem(r2.item); return [r.item,r2.item]; },half);
