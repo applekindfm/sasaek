@@ -54,6 +54,7 @@
   #postBox .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700}
   #postBox .bar button{background:none;border:0;font-size:15px;cursor:pointer}
   #postInner{flex:1}
+  .topback{background:#fff;border:1px solid #d6cfc9;border-radius:10px;padding:10px 16px;margin:0 0 12px;font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
   .hide{display:none}
   .big-ok{text-align:center;padding:26px 10px 10px}
   .big-ok .ic{width:56px;height:56px;border-radius:50%;background:var(--ok-bg);color:var(--ok);font-size:30px;line-height:56px;margin:0 auto 10px}
@@ -69,6 +70,8 @@
     <h1>아침사과 출고일·주소 변경</h1>
     <div class="round" id="round"></div>
   </header>
+
+  <button type="button" class="topback hide" id="topBack">← 뒤로가기</button>
 
   <!-- 1. 로그인 -->
   <section id="vLogin">
@@ -173,7 +176,27 @@ function call(fn){
       .withFailureHandler(function(e){ $('loading').style.display='none'; rej(e); })[fn].apply(null,args);
   });
 }
-function show(v){ ['vLogin','vList','vEdit','vDone'].forEach(function(k){ $(k).classList.toggle('hide',k!==v); }); window.scrollTo(0,0); }
+function show(v){ ['vLogin','vList','vEdit','vDone'].forEach(function(k){ $(k).classList.toggle('hide',k!==v); });
+  S.view=v; $('topBack').classList.toggle('hide',v==='vLogin'); if(v!=='vLogin') guard(); window.scrollTo(0,0); }
+
+/* 뒤로가기: 화면 위 버튼과 휴대폰·브라우저 뒤로가기 모두 앞 화면으로 이동 */
+var GUARD=false;
+function guard(){ if(GUARD) return; try{ history.pushState({am:1},''); GUARD=true; }catch(e){} }
+function leaveEdit(){
+  S.draft=S.draft||{};
+  if(S.cur){ if(JSON.stringify(S.blocks)!==S.init) S.draft[S.cur.id]=S.blocks; else delete S.draft[S.cur.id]; }
+  renderList(); show('vList');
+}
+function goBack(){
+  var a=$('scopeAsk'); if(a){ a.remove(); renderBlocks(); return; }
+  if($('postWrap').style.display==='block'){ $('postWrap').style.display='none'; return; }
+  if(S.busy) return;
+  if(S.view==='vEdit') leaveEdit();
+  else if(S.view==='vDone'){ renderList(); show('vList'); }
+  else if(S.view==='vList') $('btnLogout').onclick();
+}
+$('topBack').onclick=goBack;
+window.addEventListener('popstate',function(){ GUARD=false; if(!S.view||S.view==='vLogin') return; goBack(); if(S.view!=='vLogin') guard(); });
 
 var WD=['일','월','화','수','목','금','토'];
 function dLabel(ymd){ var p=String(ymd).split('-'); if(p.length<3) return ymd; var d=new Date(+p[0],+p[1]-1,+p[2]); return (+p[1])+'월 '+(+p[2])+'일('+WD[d.getDay()]+')'; }
@@ -268,6 +291,7 @@ function renderList(){
     return '<div class="card item">'
       + (has?'<span class="badge ok">변경 완료</span>':'<span class="badge no">변경 없음</span>')
       + (it.round?' <span class="badge no">'+esc(it.round)+'회차</span>':'')
+      + (S.draft&&S.draft[it.id]?' <span class="badge no" style="color:var(--red)">작성 중 · 아직 신청 전</span>':'')
       + '<h3>'+esc(it.product)+' × '+it.qty+'박스</h3>'
       + '<dl class="kv"><dt>받는 분</dt><dd>'+role+esc(it.recipient)+' ('+esc(it.phone)+')</dd>'
       + '<dt>주소</dt><dd>'+esc(it.addr)+'</dd>'
@@ -286,8 +310,10 @@ function newBlock(qty){ return {qty:qty, dateChange:false, newDate:S.cur.altDate
 function openEdit(id){
   var it=S.items.filter(function(x){return x.id===id;})[0]; S.cur=it;
   S.blocks = (it.changes&&it.changes.length) ? it.changes.map(function(c){ var nb=Object.assign(newBlock(c.qty),c); if(!nb.newDate) nb.newDate=it.altDates[0]||''; if(nb.scope!=='남은 회차 모두') nb.scope='이번 회차만'; return nb; }) : [newBlock(it.qty)];
+  S.init=JSON.stringify(S.blocks); var dr=S.draft&&S.draft[id]; if(dr) S.blocks=dr;
   $('editHead').innerHTML='<h3>'+esc(it.product)+' × '+it.qty+'박스</h3><dl class="kv"><dt>받는 분</dt><dd>'+esc(it.recipient)+' ('+esc(it.phone)+')</dd><dt>주소</dt><dd>'+esc(it.addr)+'</dd><dt>출고일</dt><dd>'+dLabel(it.base)+(it.round?' ('+esc(it.round)+'회차)':'')+'</dd><dt>변경 마감</dt><dd>'+dlLabel(it.deadlineText)+'</dd></dl>'
-    + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'');
+    + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'')
+    + (dr?'<div class="note" style="margin-top:8px;color:var(--red)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
   $('btnRevert').classList.toggle('hide',!(it.changes&&it.changes.length));
   delete $('btnRevert').dataset.sure; $('btnRevert').textContent='변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
   $('editErr').textContent='';
@@ -384,7 +410,7 @@ function askScopeAll(i){
     + (nx ? '<button type="button" class="btn t" data-a="list">목록으로 돌아가기</button>' : '')+'</div>';
   function pick(v){ S.blocks[i].scope=v; w.remove(); renderBlocks(); }
   w.querySelector('[data-a="one"]').onclick=function(){ pick('이번 회차만'); };
-  if(nx) w.querySelector('[data-a="list"]').onclick=function(){ w.remove(); renderList(); show('vList'); };
+  if(nx) w.querySelector('[data-a="list"]').onclick=function(){ w.remove(); leaveEdit(); };
   if(nx) w.querySelector('[data-a="mon"]').onclick=function(){ pick('이번 달 모두'); };
   w.querySelector('[data-a="all"]').onclick=function(){ pick('남은 회차 모두'); };
   S.blocks[i].scope='이번 회차만';
@@ -462,8 +488,8 @@ $('btnRevert').onclick=function(){
     replaceItem(r.item); showDone(r.item,'원래대로 받으시도록 변경되었습니다');
   }).catch(function(){ done(); $('editErr').textContent='취소되지 않았습니다. 다시 눌러 주세요.'; });
 };
-$('btnBack').onclick=function(){ renderList(); show('vList'); };
-function replaceItem(item){ S.items=S.items.map(function(x){return x.id===item.id?item:x;}); }
+$('btnBack').onclick=leaveEdit;
+function replaceItem(item){ if(S.draft) delete S.draft[item.id]; S.items=S.items.map(function(x){return x.id===item.id?item:x;}); }
 function showDone(it,title){
   $('doneTitle').textContent=title;
   $('doneSub').textContent=dlLabel(it.deadlineText)+'까지 목록에서 다시 수정하실 수 있습니다.';
