@@ -293,6 +293,23 @@ function openEdit(id){
   $('editErr').textContent='';
   renderBlocks(); show('vEdit');
 }
+/* 주소 적용 범위: 이번 차수만 / 이번 달 1·2차(6회배송) / 남은 차수 모두 */
+function mLabel(it){ return (+String(it.base).split('-')[1])+'월'; }
+function chaLabel(it){ var p=String(it.round||'').split('/'); return mLabel(it)+(+p[1]===6?' '+((+p[0]-1)%2+1)+'차':''); }
+function nextInMonth(it){
+  var p=String(it.round||'').split('/'), m=/^(\D*)(\d+)$/.exec(it.id);
+  if(+p[1]!==6||+p[0]%2!==1||!m) return null;
+  var n=String(+m[2]+1); while(n.length<m[2].length) n='0'+n;
+  var x=S.items.filter(function(y){ return y.id===m[1]+n; })[0];
+  return x&&!x.closed&&x.qty===it.qty&&x.round===(+p[0]+1)+'/'+p[1] ? x : null;
+}
+function scopeBox(it,b,i){
+  var o=[['이번 회차만',chaLabel(it)+'만 변경']], nx=nextInMonth(it);
+  if(nx) o.push(['이번 달 모두',mLabel(it)+' 1차·2차 모두 변경']);
+  o.push(['남은 회차 모두','남은 차수 모두 변경 (3월까지)']);
+  return '<label class="f">주소 적용 범위</label><div class="radios" style="flex-direction:column">'+o.map(function(v){ return '<label><input type="radio" name="sc'+i+'" value="'+v[0]+'" '+(b.scope===v[0]?'checked':'')+' data-k="scope" data-i="'+i+'">'+v[1]+'</label>'; }).join('')+'</div>'
+    + (nx&&b.scope==='이번 달 모두' ? '<div class="note">주소만 함께 바뀝니다. 출고일 변경은 '+chaLabel(it)+'에만 적용됩니다.</div>' : '');
+}
 function hasRest(it){ var p=String(it.round||'').split('/'); return p.length===2 && +p[0]<+p[1]; }
 function usedQty(){ return S.blocks.reduce(function(a,b){return a+b.qty;},0); }
 function renderBlocks(){
@@ -315,7 +332,7 @@ function renderBlocks(){
           + '<label class="f">주소</label><div class="row"><input type="text" data-k="zip" data-i="'+i+'" value="'+esc(b.zip)+'" placeholder="우편번호" readonly style="max-width:120px"><button class="btn s" style="margin:0" data-post="'+i+'">주소 검색</button></div>'
           + '<input type="text" data-k="addr1" data-i="'+i+'" value="'+esc(b.addr1)+'" placeholder="'+(S.manualAddr?'도로명 주소를 입력해 주세요':'주소 검색을 눌러 주세요')+'" '+(S.manualAddr?'':'readonly')+' style="margin-top:8px">'
           + '<input type="text" data-k="addr2" data-i="'+i+'" value="'+esc(b.addr2)+'" placeholder="상세주소 (동·호수 등)" style="margin-top:8px">'
-          + (hasRest(it) ? '<label class="f">적용 범위</label><div class="radios">'+['이번 회차만','남은 회차 모두'].map(function(v){return '<label><input type="radio" name="sc'+i+'" value="'+v+'" '+(b.scope===v?'checked':'')+' data-k="scope" data-i="'+i+'">'+v+'</label>';}).join('')+'</div><div class="note">\'남은 회차 모두\'를 고르시면 이후 출고분도 이 주소로 받으십니다.</div>' : '')
+          + (hasRest(it) ? scopeBox(it,b,i) : '')
           + '</div>' : '')
       + '</div>';
   }).join('');
@@ -327,7 +344,7 @@ function bindBlocks(){
   [].forEach.call(box.querySelectorAll('[data-k]'),function(el){
     var i=+el.getAttribute('data-i'), k=el.getAttribute('data-k');
     if(el.type==='checkbox') el.onchange=function(){ S.blocks[i][k]=el.checked; renderBlocks(); };
-    else if(el.type==='radio') el.onchange=function(){ if(k==='scope'&&el.value==='남은 회차 모두'){ askScopeAll(i); return; } S.blocks[i][k]=el.value; };
+    else if(el.type==='radio') el.onchange=function(){ if(k==='scope'&&el.value==='남은 회차 모두'){ askScopeAll(i); return; } S.blocks[i][k]=el.value; if(k==='scope') renderBlocks(); };
     else el.oninput=function(){
       if(k==='phone'){ var d=el.value.replace(/\D/g,'').slice(0,11); el.value = d.length<4?d : d.length<8? d.slice(0,3)+'-'+d.slice(3) : d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4); }
       S.blocks[i][k]=el.value;
@@ -347,14 +364,17 @@ function askScopeAll(i){
   var w=document.createElement('div');
   w.id='scopeAsk'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
   w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
+  var nx=nextInMonth(it);
   w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box;max-height:90vh;overflow:auto">'
-    + '<h3 style="margin:0 0 12px;font-size:18px">남은 '+n+'번 모두 이 주소로 받으시나요?</h3>'
-    + '<div style="font-size:15px;line-height:1.6"><b>'+dLabel(it.base)+' 출고분('+cur+'회차)</b>부터 <b>마지막 '+tot+'회차</b>까지, 남은 <b style="color:var(--red)">'+n+'번이 모두</b> 새 주소로 배송됩니다.</div>'
-    + '<div style="background:var(--warn-bg);border-radius:10px;padding:12px;margin-top:12px;font-size:14px;line-height:1.6">'+dLabel(it.base)+' 출고분만 새 주소로 받으시려면 <b>이번 회차만</b>을 선택해 주세요.</div>'
-    + '<button type="button" class="btn p" data-a="one">이번 회차만 변경</button>'
-    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 모두 변경</button></div>';
+    + '<h3 style="margin:0 0 12px;font-size:18px">3월까지 모두 새 주소로 바꾸시나요?</h3>'
+    + '<div style="background:var(--warn-bg);border-radius:10px;padding:12px;font-size:15px;line-height:1.6"><b>이사하셨거나 받는 분이 완전히 바뀐 경우에만</b> 선택해 주세요.</div>'
+    + '<div style="font-size:15px;line-height:1.6;margin-top:12px"><b>'+chaLabel(it)+'('+dLabel(it.base)+')</b>부터 3월 마지막 출고분까지, 남은 <b style="color:var(--red)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.</div>'
+    + '<button type="button" class="btn p" data-a="one">'+chaLabel(it)+'만 변경</button>'
+    + (nx ? '<button type="button" class="btn s" data-a="mon">'+mLabel(it)+' 1차·2차 모두 변경</button>' : '')
+    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 모두 변경 (3월까지)</button></div>';
   function pick(v){ S.blocks[i].scope=v; w.remove(); renderBlocks(); }
   w.querySelector('[data-a="one"]').onclick=function(){ pick('이번 회차만'); };
+  if(nx) w.querySelector('[data-a="mon"]').onclick=function(){ pick('이번 달 모두'); };
   w.querySelector('[data-a="all"]').onclick=function(){ pick('남은 회차 모두'); };
   S.blocks[i].scope='이번 회차만';
   document.body.appendChild(w); w.querySelector('[data-a="one"]').focus();
@@ -393,14 +413,31 @@ $('btnSave').onclick=function(){
       else if(!b.addr2.trim()) err=err||tag+'상세주소를 입력해 주세요. 없으면 "없음"이라고 적어 주세요.';
     }
   });
+  /* '이번 달 1차·2차 모두': 1차를 저장한 뒤 2차에도 같은 주소를 저장 */
+  var mon=bs.filter(function(b){ return b.addrChange&&b.scope==='이번 달 모두'; }), nx=mon.length?nextInMonth(S.cur):null, nxPay=null;
+  if(mon.length&&!err){
+    var had=nx&&nx.changes||[];
+    if(!nx) err=mLabel(S.cur)+' 2차는 함께 바꿀 수 없습니다. 적용 범위를 다시 선택해 주세요.';
+    else if(bs.some(function(b){ return b.addrChange&&b.scope==='남은 회차 모두'; })) err='주소 적용 범위를 한 가지로 맞춰 주세요.';
+    else if(had.length&&nx.qty>1) err=chaLabel(nx)+'에 이미 신청하신 변경이 있습니다. 목록에서 '+chaLabel(nx)+'를 따로 수정해 주세요.';
+    else nxPay=mon.map(function(b){ var d=had[0]&&had[0].dateChange; return {qty:b.qty,dateChange:!!d,newDate:d?had[0].newDate:'',addrChange:true,scope:'이번 회차만',name:b.name,phone:b.phone,zip:b.zip,addr1:b.addr1,addr2:b.addr2}; });
+  }
   if(err){ $('editErr').textContent=err; return; }
   if(S.busy) return; S.busy=1; $('btnSave').disabled=true; $('btnSave').dataset.t=$('btnSave').textContent; $('btnSave').textContent='저장 중...';
-  var payload=bs.map(function(b){ return {qty:b.qty,dateChange:b.dateChange,newDate:b.newDate,addrChange:b.addrChange,scope:b.scope,name:b.name,phone:b.phone,zip:b.zip,addr1:b.addr1,addr2:b.addr2}; });
+  var payload=bs.map(function(b){ return {qty:b.qty,dateChange:b.dateChange,newDate:b.newDate,addrChange:b.addrChange,scope:b.scope==='이번 달 모두'?'이번 회차만':b.scope,name:b.name,phone:b.phone,zip:b.zip,addr1:b.addr1,addr2:b.addr2}; });
   var done=function(){ S.busy=0; $('btnSave').disabled=false; $('btnSave').textContent=$('btnSave').dataset.t; };
   call('apiSave',S.name,S.phone,S.senders,S.token,S.cur.id,payload).then(function(r){
-    done();
-    if(!r.ok){ $('editErr').textContent=r.msg; return; }
-    replaceItem(r.item); showDone(r.item,'변경이 완료되었습니다');
+    if(!r.ok||!nxPay){
+      done();
+      if(!r.ok){ $('editErr').textContent=r.msg; return; }
+      replaceItem(r.item); showDone(r.item,'변경이 완료되었습니다'); return;
+    }
+    replaceItem(r.item);
+    var half=function(){ done(); $('editErr').textContent=chaLabel(r.item)+'만 저장되고 '+chaLabel(nx)+'는 저장되지 않았습니다. 한 번 더 눌러 주세요.'; };
+    return call('apiSave',S.name,S.phone,S.senders,S.token,nx.id,nxPay).then(function(r2){
+      if(!r2.ok){ half(); return; }
+      done(); replaceItem(r2.item); showDone(r2.item,''); var b2=$('doneBody').innerHTML; showDone(r.item,'변경이 완료되었습니다'); $('doneBody').innerHTML+=b2;
+    },half);
   }).catch(function(){ done(); $('editErr').textContent='저장되지 않았습니다. 다시 눌러 주세요.'; });
 };
 $('btnRevert').onclick=function(){
