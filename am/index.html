@@ -6,7 +6,10 @@
 <title>아침사과 출고·주소 변경</title>
 <meta name="robots" content="noindex">
 <style>
-  :root{--red:#B3263A;--red-d:#8B1E2D;--bg:#FAF7F4;--card:#fff;--ink:#222;--sub:#6b6b6b;--line:#e7e1dc;--ok:#1f7a4d;--ok-bg:#eaf6ef;--warn-bg:#fff4e5}
+  :root{--red:#B3263A;--red-d:#8B1E2D;--bg:#FAF7F4;--card:#fff;--ink:#222;--sub:#6b6b6b;--line:#e7e1dc;--ok:#1f7a4d;--ok-bg:#eaf6ef;--warn-bg:#fff4e5;--alert:#c0392b}
+  /* 6회배송 링크는 파란색 */
+  html.six{--red:#1F5C99;--red-d:#17466F;--bg:#EAF2FB;--warn-bg:#D9E8F7;--line:#d3dfeb}
+  .kind{display:inline-block;background:var(--red);color:#fff;border-radius:999px;padding:4px 16px;font-size:15px;font-weight:700;margin-top:10px}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:16px;line-height:1.5}
   .wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px}
@@ -69,6 +72,7 @@
     <div class="brand">애플카인드</div>
     <h1>아침사과 출고일·주소 변경</h1>
     <div class="round" id="round"></div>
+    <div class="kind hide" id="kind"></div>
   </header>
 
   <button type="button" class="topback hide" id="topBack">← 뒤로가기</button>
@@ -203,6 +207,13 @@ function dLabel(ymd){ var p=String(ymd).split('-'); if(p.length<3) return ymd; v
 function dlLabel(txt){ if(!txt) return ''; var p=String(txt).split(' '); var t=p[1].split(':'); var h=+t[0]; return dLabel(p[0])+' '+(h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(t[1]!=='00'?' '+t[1]+'분':''); }
 
 function stLabel(){ var c=S.cfg; if(!c.startText) return ''; var p=c.startText.split(' '); var t=p[1].split(':'); var h=+t[0]; return dLabel(p[0])+' '+(h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(t[1]!=='00'?' '+t[1]+'분':''); }
+/* 3회배송(빨강)·6회배송(파랑) 구분 */
+function theme(n){
+  document.documentElement.classList.toggle('six',n==='2');
+  $('kind').textContent= n==='2' ? '6회배송 · 매월 2번' : '3회배송 · 매월 1번';
+  $('kind').classList.toggle('hide',n!=='1'&&n!=='2');
+}
+theme(new URLSearchParams(location.search).get('n'));
 function setCfg(cfg){
   S.cfg=cfg;
   var m=String(cfg.month||'').split('-');
@@ -282,6 +293,7 @@ function changeSummary(it){
   return '<ul>'+li.join('')+'</ul>';
 }
 function renderList(){
+  if(S.items.length) theme(isSix(S.items[0])?'2':'1');
   var bs=S.items.map(function(x){ return x.base; });
   $('listInfo').innerHTML=infoMsg((S.cfg.rounds||[]).filter(function(r){ return bs.indexOf(r.base)>=0; }).sort(function(a,b){ return a.base<b.base?-1:1; }));
   $('items').innerHTML=S.items.map(function(it){
@@ -291,7 +303,7 @@ function renderList(){
     return '<div class="card item">'
       + (has?'<span class="badge ok">변경 완료</span>':'<span class="badge no">변경 없음</span>')
       + (it.round?' <span class="badge no">'+esc(it.round)+'회차</span>':'')
-      + (S.draft&&S.draft[it.id]?' <span class="badge no" style="color:var(--red)">작성 중 · 아직 신청 전</span>':'')
+      + (S.draft&&S.draft[it.id]?' <span class="badge no" style="color:var(--alert)">작성 중 · 아직 신청 전</span>':'')
       + '<h3>'+esc(it.product)+' × '+it.qty+'박스</h3>'
       + '<dl class="kv"><dt>받는 분</dt><dd>'+role+esc(it.recipient)+' ('+esc(it.phone)+')</dd>'
       + '<dt>주소</dt><dd>'+esc(it.addr)+'</dd>'
@@ -313,7 +325,7 @@ function openEdit(id){
   S.init=JSON.stringify(S.blocks); var dr=S.draft&&S.draft[id]; if(dr) S.blocks=dr;
   $('editHead').innerHTML='<h3>'+esc(it.product)+' × '+it.qty+'박스</h3><dl class="kv"><dt>받는 분</dt><dd>'+esc(it.recipient)+' ('+esc(it.phone)+')</dd><dt>주소</dt><dd>'+esc(it.addr)+'</dd><dt>출고일</dt><dd>'+dLabel(it.base)+(it.round?' ('+esc(it.round)+'회차)':'')+'</dd><dt>변경 마감</dt><dd>'+dlLabel(it.deadlineText)+'</dd></dl>'
     + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'')
-    + (dr?'<div class="note" style="margin-top:8px;color:var(--red)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
+    + (dr?'<div class="note" style="margin-top:8px;color:var(--alert)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
   $('btnRevert').classList.toggle('hide',!(it.changes&&it.changes.length));
   delete $('btnRevert').dataset.sure; $('btnRevert').textContent='변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
   $('editErr').textContent='';
@@ -353,7 +365,7 @@ function renderBlocks(){
     var dates=it.altDates;
     var dateSel = dates.length>1
       ? '<div class="radios">'+dates.map(function(d){return '<label><input type="radio" name="nd'+i+'" value="'+d+'" '+(b.newDate===d?'checked':'')+' data-k="newDate" data-i="'+i+'">'+dLabel(d)+'</label>';}).join('')+'</div>'
-      : '<div class="note">'+dLabel(it.base)+' → <b style="color:var(--red)">'+dLabel(dates[0])+'</b> 출고로 변경됩니다.</div>';
+      : '<div class="note">'+dLabel(it.base)+' → <b style="color:var(--alert)">'+dLabel(dates[0])+'</b> 출고로 변경됩니다.</div>';
     return '<div class="card blk">'
       + '<h4><span>'+(S.blocks.length>1?'변경 '+(i+1):'변경 내용')+'</span>'+(i>0?'<button data-del="'+i+'">삭제</button>':'')+'</h4>'
       + (multi ? '<label class="f">변경할 박스 수 (총 '+it.qty+'박스)</label><div class="stepper"><button data-step="-1" data-i="'+i+'">−</button><span>'+b.qty+'박스</span><button data-step="1" data-i="'+i+'" '+(b.qty>=max?'disabled':'')+'>+</button></div>' : '')
@@ -401,8 +413,8 @@ function askScopeAll(i){
   var nx=nextInMonth(it);
   w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box;max-height:90vh;overflow:auto">'
     + '<h3 style="margin:0 0 12px;font-size:18px">3월까지 모두 새 주소로 바꾸시나요?</h3>'
-    + '<div style="background:var(--warn-bg);border-radius:10px;padding:12px;font-size:15px;line-height:1.6"><b>이사하셨거나 받는 분이 완전히 바뀐 경우에만</b> 선택해 주세요.</div>'
-    + '<div style="font-size:15px;line-height:1.6;margin-top:12px">아래 <b style="color:var(--red)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.<ul style="margin:6px 0 0;padding-left:20px">'+restList(it)+'</ul>'
+    + '<div style="background:#fff4e5;border-radius:10px;padding:12px;font-size:15px;line-height:1.6"><b>이사하셨거나 받는 분이 완전히 바뀐 경우에만</b> 선택해 주세요.</div>'
+    + '<div style="font-size:15px;line-height:1.6;margin-top:12px">아래 <b style="color:var(--alert)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.<ul style="margin:6px 0 0;padding-left:20px">'+restList(it)+'</ul>'
     + (nx ? '<div style="margin-top:8px"><b>'+chaLabel(nx)+'만</b> 바꾸시려면 목록에서 <b>'+chaLabel(nx)+'</b>를 선택해 주세요.</div>' : '')+'</div>'
     + '<button type="button" class="btn p" data-a="one">'+chaLabel(it)+'만 변경</button>'
     + (nx ? '<button type="button" class="btn s" data-a="mon">'+mLabel(it)+' 1차·2차 모두 변경</button>' : '')
@@ -479,7 +491,7 @@ $('btnSave').onclick=function(){
 };
 $('btnRevert').onclick=function(){
   var b=$('btnRevert');
-  if(!b.dataset.sure){ b.dataset.sure='1'; b.textContent='한 번 더 누르면 변경 신청이 취소됩니다'; b.style.borderColor='var(--red)'; b.style.color='var(--red)'; return; }
+  if(!b.dataset.sure){ b.dataset.sure='1'; b.textContent='한 번 더 누르면 변경 신청이 취소됩니다'; b.style.borderColor='var(--alert)'; b.style.color='var(--alert)'; return; }
   if(S.busy) return; S.busy=1; b.disabled=true;
   var done=function(){ S.busy=0; b.disabled=false; };
   call('apiCancel',S.name,S.phone,S.senders,S.token,S.cur.id).then(function(r){
