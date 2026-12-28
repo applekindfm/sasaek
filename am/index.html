@@ -315,7 +315,7 @@ function bindBlocks(){
   [].forEach.call(box.querySelectorAll('[data-k]'),function(el){
     var i=+el.getAttribute('data-i'), k=el.getAttribute('data-k');
     if(el.type==='checkbox') el.onchange=function(){ S.blocks[i][k]=el.checked; renderBlocks(); };
-    else if(el.type==='radio') el.onchange=function(){ S.blocks[i][k]=el.value; };
+    else if(el.type==='radio') el.onchange=function(){ if(k==='scope'&&el.value==='남은 회차 모두'){ askScopeAll(i); return; } S.blocks[i][k]=el.value; };
     else el.oninput=function(){
       if(k==='phone'){ var d=el.value.replace(/\D/g,'').slice(0,11); el.value = d.length<4?d : d.length<8? d.slice(0,3)+'-'+d.slice(3) : d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4); }
       S.blocks[i][k]=el.value;
@@ -328,6 +328,25 @@ function bindBlocks(){
   [].forEach.call(box.querySelectorAll('[data-post]'),function(el){ el.onclick=function(){ openPost(+el.getAttribute('data-post')); }; });
 }
 $('btnAddBlk').onclick=function(){ S.blocks.push(newBlock(S.cur.qty-usedQty())); renderBlocks(); };
+
+/* '남은 회차 모두' 선택 시 확인 팝업 */
+function askScopeAll(i){
+  var it=S.cur, p=String(it.round||'').split('/'), cur=+p[0], tot=+p[1], n=tot-cur+1;
+  var w=document.createElement('div');
+  w.id='scopeAsk'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
+  w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
+  w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box;max-height:90vh;overflow:auto">'
+    + '<h3 style="margin:0 0 12px;font-size:18px">남은 '+n+'번 모두 이 주소로 받으시나요?</h3>'
+    + '<div style="font-size:15px;line-height:1.6"><b>'+dLabel(it.base)+' 출고분('+cur+'회차)</b>부터 <b>마지막 '+tot+'회차</b>까지, 남은 <b style="color:var(--red)">'+n+'번이 모두</b> 새 주소로 배송됩니다.</div>'
+    + '<div style="background:var(--warn-bg);border-radius:10px;padding:12px;margin-top:12px;font-size:14px;line-height:1.6">'+dLabel(it.base)+' 출고분만 새 주소로 받으시려면 <b>이번 회차만</b>을 선택해 주세요.</div>'
+    + '<button type="button" class="btn p" data-a="one">이번 회차만 변경</button>'
+    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 모두 변경</button></div>';
+  function pick(v){ S.blocks[i].scope=v; w.remove(); renderBlocks(); }
+  w.querySelector('[data-a="one"]').onclick=function(){ pick('이번 회차만'); };
+  w.querySelector('[data-a="all"]').onclick=function(){ pick('남은 회차 모두'); };
+  S.blocks[i].scope='이번 회차만';
+  document.body.appendChild(w); w.querySelector('[data-a="one"]').focus();
+}
 
 /* 주소 검색 (카카오 우편번호) */
 function openPost(i){
