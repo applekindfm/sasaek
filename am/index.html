@@ -331,7 +331,7 @@ function openEdit(id){
     + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'')
     + (dr?'<div class="note" style="margin-top:8px;color:var(--alert)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
   $('btnRevert').classList.toggle('hide',!(it.changes&&it.changes.length));
-  delete $('btnRevert').dataset.sure; $('btnRevert').textContent=isRoot(it)?'변경 취소 ('+chaLabel(it)+'부터 3월까지 모두 원래대로)':pairOf(it)?'변경 취소 ('+mLabel(it)+' 1차·2차 모두 원래대로)':'변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
+  delete $('btnRevert').dataset.sure; $('btnRevert').textContent=headOf(it)?'변경 취소':isRoot(it)?'변경 취소 ('+chaLabel(it)+'부터 3월까지 모두 원래대로)':pairOf(it)?'변경 취소 ('+mLabel(it)+' 1차·2차 모두 원래대로)':'변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
   $('editErr').textContent='';
   renderBlocks(); show('vEdit');
 }
@@ -486,6 +486,7 @@ $('btnSave').onclick=function(){
 };
 $('btnRevert').onclick=function(){
   var b=$('btnRevert');
+  if(headOf(S.cur)){ askCancel(); return; }
   if(!b.dataset.sure){ b.dataset.sure='1'; b.textContent=isRoot(S.cur)?'한 번 더 누르면 '+chaLabel(S.cur)+'부터 3월까지 모두 취소됩니다':pairOf(S.cur)?'한 번 더 누르면 '+mLabel(S.cur)+' 1차·2차가 모두 취소됩니다':'한 번 더 누르면 변경 신청이 취소됩니다'; b.style.borderColor='var(--alert)'; b.style.color='var(--alert)'; return; }
   runAll(b,'취소',cancelItem,'원래대로 받으시도록 변경되었습니다');
 };
@@ -528,12 +529,44 @@ function ownLater(it){
 }
 function plain(c,o){ return Object.assign({qty:c.qty,dateChange:!!c.dateChange,newDate:c.dateChange?c.newDate:'',addrChange:!!c.addrChange,scope:ONE,name:c.name||'',phone:c.phone||'',zip:c.zip||'',addr1:c.addr1||'',addr2:c.addr2||''},o); }
 /* 뒤 차수를 원래 주소로 되돌림. 따로 바꾼 출고일은 유지 */
+function undoOne(o){
+  var ds=o.v?o.v.changes.filter(function(c){ return c.dateChange; }).map(function(c){ return plain(c,{addrChange:false,name:'',phone:'',zip:'',addr1:'',addr2:''}); }):[];
+  return ds.length ? send('apiSave',o.id,ds) : send('apiCancel',o.id);
+}
 function undoLater(it,skip){
   return Promise.all(laterOf(it).filter(function(o){ return o.id!==skip; }).map(function(o){
-    var ds=o.v?o.v.changes.filter(function(c){ return c.dateChange; }).map(function(c){ return plain(c,{addrChange:false,name:'',phone:'',zip:'',addr1:'',addr2:''}); }):[];
-    var q=ds.length ? send('apiSave',o.id,ds) : send('apiCancel',o.id);
+    var q=undoOne(o);
     return q.then(function(r){ if(!r.ok) throw fail(r.msg); if(o.v&&r.item) replaceItem(r.item); });
   }));
+}
+/* 앞 차수(1차)에서 같은 주소로 함께 바꾼 상태면 그 1차를 돌려줌 */
+function headOf(it){
+  var p=S.items.filter(function(x){ return x.id===idAfter(it,-1)&&x.base<it.base; })[0];
+  return p&&isSix(it)&&+String(it.round).split('/')[0]%2===0&&(isRoot(p)||pairOf(p)===it)&&sameTo(p,it)?p:null;
+}
+/* '변경 취소'를 누르면 어디까지 취소할지 고르기 */
+function askCancel(){
+  var it=S.cur, p=headOf(it), all=isRoot(p), w=document.createElement('div');
+  w.id='scopeAsk'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
+  w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
+  w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box">'
+    + '<h3 style="margin:0 0 6px;font-size:18px">어디까지 취소할까요?</h3><div class="note">취소하시면 원래 주소로 배송됩니다.</div>'
+    + '<button type="button" class="btn p" data-a="all">'+(all?'3월까지 전부 취소':mLabel(it)+' 1차·2차 모두 취소')+'</button>'
+    + '<button type="button" class="btn s" data-a="one">'+chaLabel(it)+'만 취소</button>'
+    + '<button type="button" class="btn t" data-a="no">돌아가기</button></div>';
+  var go=function(job){ return function(){ w.remove(); runAll($('btnRevert'),'취소',job,'원래대로 받으시도록 변경되었습니다'); }; };
+  w.querySelector('[data-a="all"]').onclick=go(cancelGroup);
+  w.querySelector('[data-a="one"]').onclick=go(cancelOne);
+  w.querySelector('[data-a="no"]').onclick=function(){ w.remove(); };
+  document.body.appendChild(w);
+}
+function cancelOne(it){ return send('apiCancel',it.id).then(function(r){ if(!r.ok) throw fail(r.msg); replaceItem(r.item); return [r.item]; }); }
+function cancelGroup(it){
+  var p=headOf(it); if(!p) return cancelItem(it);
+  return undoLater(p,it.id).then(function(){ return p.closed?null:undoOne({id:p.id,v:p}); }).then(function(r){
+    if(r&&!r.ok) throw fail(r.msg); if(r) replaceItem(r.item);
+    return cancelOne(it).then(function(a){ return (r?[r.item]:[]).concat(a); });
+  });
 }
 function cancelItem(it){
   return undoLater(it).then(function(){ return send('apiCancel',it.id); }).then(function(r){ if(!r.ok) throw fail(r.msg); replaceItem(r.item); return [r.item]; });
