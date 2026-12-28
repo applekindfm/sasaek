@@ -284,17 +284,27 @@ $('btnMore').onclick=function(){
 /* ---------- 목록 ---------- */
 /* 받는 분 이름 가운데 가리기 (김갑선 → 김*선) */
 function maskName(s){ s=String(s||'').trim(); var n=s.length; return n<2?s:n===2?s.charAt(0)+'*':s.charAt(0)+s.slice(1,-1).replace(/\S/g,'*')+s.charAt(n-1); }
+/* 주소 변경이 어느 차수까지 적용되는지 */
+function rangeText(it,c){
+  var p=headOf(it), r=isRoot(it)&&c.scope===ALL&&!p?it:p&&isRoot(p)?p:null;
+  if(r){
+    var q=String(r.round||'').split('/'), ex=[];
+    S.items.forEach(function(v){ for(var k=1;k<=q[1]-q[0];k++) if(v.id===idAfter(r,k)&&!sameTo(r,v)) ex.push(chaLabel(v)); });
+    return chaLabel(r)+'부터 3월까지 전부 변경'+(ex.length?' ('+ex.join(', ')+' 제외)':'');
+  }
+  if(p||pairOf(it)) return mLabel(it)+' 1차·2차 모두 변경';
+  return chaLabel(it)+'만 변경';
+}
 function changeSummary(it){
-  var list=it.changes||[], used=0, li=[];
+  var list=it.changes||[], used=0, out='', row=function(k,v){ return '<dt>'+k+'</dt><dd>'+v+'</dd>'; };
   list.forEach(function(c){
-    used+=c.qty;
-    var parts=[];
-    if(c.dateChange) parts.push('출고일 <b>'+dLabel(c.newDate)+'</b>');
-    if(c.addrChange) parts.push('주소 변경 → '+esc(c.name)+', '+esc(c.addr1)+' '+esc(c.addr2)+(c.scope==='남은 회차 모두'?' <span class="note">(남은 회차 모두)</span>':''));
-    li.push('<li>'+(it.qty>1?c.qty+'박스: ':'')+parts.join(' · ')+'</li>');
+    used+=c.qty; var r='';
+    if(c.dateChange) r+=row('출고일','<b>'+dLabel(it.base)+' → '+dLabel(c.newDate)+'</b><br>'+chaLabel(it)+'만 변경');
+    if(c.addrChange) r+=row('받는 분',esc(c.name))+row('연락처',esc(c.phone))+row('주소',(c.zip?'('+esc(c.zip)+') ':'')+esc(c.addr1)+' '+esc(c.addr2))+row('적용 범위','<b>'+rangeText(it,c)+'</b>');
+    out+=(it.qty>1?'<div style="margin-top:8px"><b>'+c.qty+'박스</b></div>':'')+'<dl class="kv" style="margin:6px 0 0">'+r+'</dl>';
   });
-  if(it.qty>1 && it.qty-used>0) li.push('<li>'+(it.qty-used)+'박스: 변경 없음 ('+dLabel(it.base)+' 출고)</li>');
-  return '<ul>'+li.join('')+'</ul>';
+  if(it.qty>1 && it.qty-used>0) out+='<div style="margin-top:8px"><b>'+(it.qty-used)+'박스</b> 변경 없음 ('+dLabel(it.base)+' 출고)</div>';
+  return out;
 }
 function renderList(){
   if(S.items.length) theme(isSix(S.items[0])?'2':'1');
