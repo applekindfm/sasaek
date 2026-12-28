@@ -118,7 +118,6 @@
     <div class="card item" id="editHead"></div>
     <div id="blocks"></div>
     <button class="btn s hide" id="btnAddBlk">+ 나머지 박스도 따로 변경하기</button>
-    <div id="peerBox"></div>
     <div class="err" id="editErr"></div>
     <button class="btn p" id="btnSave">변경 신청하기</button>
     <button class="btn s hide" id="btnRevert">변경 취소 (원래대로 받기)</button>
@@ -330,7 +329,7 @@ function openEdit(id){
     + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'')
     + (dr?'<div class="note" style="margin-top:8px;color:var(--alert)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
   $('btnRevert').classList.toggle('hide',!(it.changes&&it.changes.length));
-  delete $('btnRevert').dataset.sure; $('btnRevert').textContent=wasAll(it)?'변경 취소 ('+chaLabel(it)+'부터 3월까지 모두 원래대로)':'변경 취소 (원래대로 받기)'; renderPeers(it); $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
+  delete $('btnRevert').dataset.sure; $('btnRevert').textContent=wasAll(it)?'변경 취소 ('+chaLabel(it)+'부터 3월까지 모두 원래대로)':'변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
   $('editErr').textContent='';
   renderBlocks(); show('vEdit');
 }
@@ -528,16 +527,9 @@ function saveItem(it,bs){
     return send('apiSave',nx.id,mon.map(function(b){ return addr(b,{dateChange:d,newDate:d?had.newDate:''}); })).then(function(r2){ if(!r2.ok) half(); replaceItem(r2.item); return [r.item,r2.item]; },half);
   });
 }
-/* 같은 링크로 같은 날 받으시는 다른 상품 */
-function peersOf(it){ return it.qty!==1?[]:S.items.filter(function(x){ return x.id!==it.id&&x.base===it.base&&x.round===it.round&&x.qty===1&&!x.closed; }); }
-function renderPeers(it){
-  var ps=peersOf(it);
-  $('peerBox').innerHTML=!ps.length?'':'<label class="toggle"><input type="checkbox" id="peerChk"><span>함께 받으시는 다른 상품 '+ps.length+'개도 똑같이 적용</span></label><div class="note" style="margin:6px 0 0 4px">'+ps.map(function(x){ return '· '+esc(x.product); }).join('<br>')+'</div>';
-}
 function runAll(btn,word,job,title){
   if(S.busy) return; S.busy=1; btn.disabled=true;
-  var t=btn.textContent, chk=$('peerChk'), list=[S.cur].concat(chk&&chk.checked?peersOf(S.cur):[]), res=[], i=0;
-  if(word==='취소') list=list.filter(function(x){ return x.id===S.cur.id||(x.changes||[]).length; });
+  var t=btn.textContent, list=[S.cur], res=[], i=0;
   var end=function(){ S.busy=0; btn.disabled=false; btn.textContent=t; };
   var step=function(){
     if(i>=list.length) return;
