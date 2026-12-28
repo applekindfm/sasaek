@@ -296,6 +296,13 @@ function openEdit(id){
 /* 주소 적용 범위: 이번 차수만 / 이번 달 1·2차(6회배송) / 남은 차수 모두 */
 function mLabel(it){ return (+String(it.base).split('-')[1])+'월'; }
 function chaLabel(it){ var p=String(it.round||'').split('/'); return mLabel(it)+(+p[1]===6?' '+((+p[0]-1)%2+1)+'차':''); }
+function isSix(it){ return +String(it.round||'').split('/')[1]===6; }
+/* 지금 차수부터 마지막 차수까지 월별로 나열 */
+function restList(it){
+  var p=String(it.round||'').split('/'), cur=+p[0], tot=+p[1], six=tot===6, m0=+String(it.base).split('-')[1], g={}, ks=[];
+  for(var k=cur;k<=tot;k++){ var m=(m0+(six?Math.floor((k-1)/2)-Math.floor((cur-1)/2):k-cur))+'월'; if(!g[m]){ g[m]=[]; ks.push(m); } if(six) g[m].push(((k-1)%2+1)+'차'); }
+  return ks.map(function(m){ return '<li><b>'+m+(g[m].length?' '+g[m].join('·'):'')+'</b></li>'; }).join('');
+}
 function nextInMonth(it){
   var p=String(it.round||'').split('/'), m=/^(\D*)(\d+)$/.exec(it.id);
   if(+p[1]!==6||+p[0]%2!==1||!m) return null;
@@ -306,7 +313,7 @@ function nextInMonth(it){
 function scopeBox(it,b,i){
   var o=[['이번 회차만',chaLabel(it)+'만 변경']], nx=nextInMonth(it);
   if(nx) o.push(['이번 달 모두',mLabel(it)+' 1차·2차 모두 변경']);
-  o.push(['남은 회차 모두','남은 차수 모두 변경 (3월까지)']);
+  o.push(['남은 회차 모두',chaLabel(it)+'부터 3월까지 전부 변경'+(isSix(it)?' (매월 1차·2차 모두)':'')]);
   return '<label class="f">주소 적용 범위</label><div class="radios" style="flex-direction:column">'+o.map(function(v){ return '<label><input type="radio" name="sc'+i+'" value="'+v[0]+'" '+(b.scope===v[0]?'checked':'')+' data-k="scope" data-i="'+i+'">'+v[1]+'</label>'; }).join('')+'</div>'
     + (nx&&b.scope==='이번 달 모두' ? '<div class="note">주소만 함께 바뀝니다. 출고일 변경은 '+chaLabel(it)+'에만 적용됩니다.</div>' : '');
 }
@@ -368,10 +375,11 @@ function askScopeAll(i){
   w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box;max-height:90vh;overflow:auto">'
     + '<h3 style="margin:0 0 12px;font-size:18px">3월까지 모두 새 주소로 바꾸시나요?</h3>'
     + '<div style="background:var(--warn-bg);border-radius:10px;padding:12px;font-size:15px;line-height:1.6"><b>이사하셨거나 받는 분이 완전히 바뀐 경우에만</b> 선택해 주세요.</div>'
-    + '<div style="font-size:15px;line-height:1.6;margin-top:12px"><b>'+chaLabel(it)+'('+dLabel(it.base)+')</b>부터 3월 마지막 출고분까지, 남은 <b style="color:var(--red)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.</div>'
+    + '<div style="font-size:15px;line-height:1.6;margin-top:12px">아래 <b style="color:var(--red)">'+n+'번이 모두</b> 새로 입력하신 분과 주소로 배송됩니다.<ul style="margin:6px 0 0;padding-left:20px">'+restList(it)+'</ul>'
+    + (isSix(it) ? '<div style="margin-top:8px">매월 '+(cur%2?1:2)+'차만 바뀌는 것이 아니라 <b>1차와 2차가 모두</b> 바뀝니다.</div>' : '')+'</div>'
     + '<button type="button" class="btn p" data-a="one">'+chaLabel(it)+'만 변경</button>'
     + (nx ? '<button type="button" class="btn s" data-a="mon">'+mLabel(it)+' 1차·2차 모두 변경</button>' : '')
-    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 모두 변경 (3월까지)</button></div>';
+    + '<button type="button" class="btn s" data-a="all">남은 '+n+'번 전부 변경 (3월까지)</button></div>';
   function pick(v){ S.blocks[i].scope=v; w.remove(); renderBlocks(); }
   w.querySelector('[data-a="one"]').onclick=function(){ pick('이번 회차만'); };
   if(nx) w.querySelector('[data-a="mon"]').onclick=function(){ pick('이번 달 모두'); };
