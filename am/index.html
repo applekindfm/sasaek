@@ -341,7 +341,7 @@ function openEdit(id){
     + (it.qty>1?'<div class="note" style="margin-top:8px">일부 박스만 바꾸시려면 아래에서 박스 수를 줄여 주세요. 나머지 박스는 원래대로 출고됩니다.</div>':'')
     + (dr?'<div class="note" style="margin-top:8px;color:var(--alert)">작성하시던 내용입니다. 아직 신청 전이니 아래 <b>변경 신청하기</b>를 눌러 주세요.</div>':'');
   $('btnRevert').classList.toggle('hide',!(it.changes&&it.changes.length));
-  delete $('btnRevert').dataset.sure; $('btnRevert').textContent=headOf(it)?'변경 취소':isRoot(it)?'변경 취소 ('+chaLabel(it)+'부터 3월까지 모두 원래대로)':pairOf(it)?'변경 취소 ('+mLabel(it)+' 1차·2차 모두 원래대로)':'변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
+  delete $('btnRevert').dataset.sure; $('btnRevert').textContent=askHead(it)?'변경 취소':isRoot(it)?'변경 취소 ('+chaLabel(it)+'부터 3월까지 모두 원래대로)':pairOf(it)?'변경 취소 ('+mLabel(it)+' 1차·2차 모두 원래대로)':'변경 취소 (원래대로 받기)'; $('btnRevert').style.borderColor=''; $('btnRevert').style.color='';
   $('editErr').textContent='';
   renderBlocks(); show('vEdit');
 }
@@ -496,7 +496,7 @@ $('btnSave').onclick=function(){
 };
 $('btnRevert').onclick=function(){
   var b=$('btnRevert');
-  if(headOf(S.cur)){ askCancel(); return; }
+  if(askHead(S.cur)){ askCancel(); return; }
   if(!b.dataset.sure){ b.dataset.sure='1'; b.textContent=isRoot(S.cur)?'한 번 더 누르면 '+chaLabel(S.cur)+'부터 3월까지 모두 취소됩니다':pairOf(S.cur)?'한 번 더 누르면 '+mLabel(S.cur)+' 1차·2차가 모두 취소됩니다':'한 번 더 누르면 변경 신청이 취소됩니다'; b.style.borderColor='var(--alert)'; b.style.color='var(--alert)'; return; }
   runAll(b,'취소',cancelItem,'원래대로 받으시도록 변경되었습니다');
 };
@@ -554,9 +554,15 @@ function headOf(it){
   var p=S.items.filter(function(x){ return x.id===idAfter(it,-1)&&x.base<it.base; })[0];
   return p&&isSix(it)&&+String(it.round).split('/')[0]%2===0&&(isRoot(p)||pairOf(p)===it)&&sameTo(p,it)?p:null;
 }
+/* 1차에서 '전부 변경'한 뒤 2차를 다른 주소로 고친 경우도 포함 */
+function askHead(it){
+  var p=headOf(it); if(p) return p;
+  p=S.items.filter(function(x){ return x.id===idAfter(it,-1)&&x.base<it.base; })[0];
+  return p&&isSix(it)&&+String(it.round).split('/')[0]%2===0&&isRoot(p)&&adr(it).length&&!isRoot(it)?p:null;
+}
 /* '변경 취소'를 누르면 어디까지 취소할지 고르기 */
 function askCancel(){
-  var it=S.cur, p=headOf(it), all=isRoot(p), w=document.createElement('div');
+  var it=S.cur, p=askHead(it), all=isRoot(p), w=document.createElement('div');
   w.id='scopeAsk'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
   w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
   w.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 18px;max-width:400px;width:100%;box-sizing:border-box">'
@@ -572,7 +578,7 @@ function askCancel(){
 }
 function cancelOne(it){ return send('apiCancel',it.id).then(function(r){ if(!r.ok) throw fail(r.msg); replaceItem(r.item); return [r.item]; }); }
 function cancelGroup(it){
-  var p=headOf(it); if(!p) return cancelItem(it);
+  var p=askHead(it); if(!p) return cancelItem(it);
   return undoLater(p,it.id).then(function(){ return p.closed?null:undoOne({id:p.id,v:p}); }).then(function(r){
     if(r&&!r.ok) throw fail(r.msg); if(r) replaceItem(r.item);
     return cancelOne(it).then(function(a){ return (r?[r.item]:[]).concat(a); });
